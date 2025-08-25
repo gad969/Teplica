@@ -45,14 +45,21 @@ const char* pass = "****";// Заменить на свой
 
 //Переменная в которой хранится значение с температуры с датчика и флаг инициализации пинов
 float temp;
-bool pinInit = false;
+bool pinInit = false; // флаг инициализации портов после загрузки мк (не факт что он нужен)
+bool errorFlag_A1 = false; // флаги ошибки концевиков форточек
+bool errorFlag_A2 = false;
+bool errorFlag_B1 = false;
+bool errorFlag_B2 = false;
+unsigned int fortTimeout_A = 20000; //20с таймаут для открытия/закрытия форточки
+unsigned int fortTimeout_B = 20000;
+unsigned int startA;
+unsigned int startB;
 unsigned int myWiFiTimeout    =  3200;  //  3.2c таймаут коннекта WIFI 
 unsigned int myServerTimeout  =  3500;  //  3.5с таймаут коннекта к серверу
 
 void setup()
 {
   DS18B20.begin();
-  //connectToWIFI_BLYNK();
   timer.setInterval(1000L, getSendData); // функция getSendData каждую 1с
   timer.setInterval(25000L, checkBlynk); // функция ReconnectBlynk каждые 25с
 
@@ -61,7 +68,6 @@ void setup()
   while (WiFi.status() != WL_CONNECTED){
     delay(500);
     if(millis() > startWiFi + myWiFiTimeout){
-      //Serial.println("\tCheck the WiFi router. ");
       break;
     }       
   }
@@ -89,14 +95,8 @@ void loop()
 
 void getSendData()
 {
-  /*if(WiFi.status() != WL_CONNECTED){
-    digitalWrite(FORTMOTOR_A, HIGH);
-    digitalWrite(FORTMOTOR_B, HIGH);
-  }*/
-  
   DS18B20.requestTemperatures();
   temp = DS18B20.getTempCByIndex(0);
-  //checkTemp(temp);
 
   if(WiFi.status() == WL_CONNECTED){
     Blynk.virtualWrite(V1, temp); //вывод данных о температуре на виртуальный пин V1
@@ -116,34 +116,90 @@ void checkTemp(float temp){
 }
 
 void openFortA(){// функция открытия форточки
-  if(digitalRead(KONZ_A_1) == 0){
-    digitalWrite(FORTMOTOR_A, LOW);
-  } else {
-    digitalWrite(FORTMOTOR_A, HIGH);
+  if (!errorFlag_A1){
+    if(digitalRead(KONZ_A_1) == 0){
+      if(startA == 0){
+        startA = millis();
+      }
+      digitalWrite(FORTMOTOR_A, LOW);
+      if (millis() - startA > fortTimeout_A){ // если с момента включения мотора прошло больше чем 20с, то выключаем мотор включаем флаг ошибки
+        digitalWrite(FORTMOTOR_A, HIGH);
+        if(WiFi.status() == WL_CONNECTED){
+          Blynk.virtualWrite(V31, 255); //включаем виртуальный светодиод ошибки форточки
+        }
+        errorFlag_A1 = true;
+        startA = 0;
+      }
+    } else {
+      digitalWrite(FORTMOTOR_A, HIGH);
+      startA = 0;
+    }
   }
 }
 
 void openFortB(){
-  if(digitalRead(KONZ_B_1) == 0){
-    digitalWrite(FORTMOTOR_B, LOW);
-  } else {
-    digitalWrite(FORTMOTOR_B, HIGH);
+  if (!errorFlag_B1){
+    if(digitalRead(KONZ_B_1) == 0){
+      if(startB == 0){
+        startB = millis();
+      }
+      digitalWrite(FORTMOTOR_B, LOW);
+      if (millis() - startB > fortTimeout_B){ // если с момента включения мотора прошло больше чем 20с, то выключаем мотор включаем флаг ошибки
+        digitalWrite(FORTMOTOR_B, HIGH);
+        if(WiFi.status() == WL_CONNECTED){
+          Blynk.virtualWrite(V41, 255); //включаем виртуальный светодиод ошибки форточки
+        }
+        errorFlag_B1 = true;
+        startB = 0;
+      }
+    } else {
+      digitalWrite(FORTMOTOR_B, HIGH);
+      startB = 0;
+    }
   }
 }
 
 void closeFortA(){// функция закрытия форточки
-  if(digitalRead(KONZ_A_2) == 0){
-    digitalWrite(FORTMOTOR_A, LOW);
-  } else {
-    digitalWrite(FORTMOTOR_A, HIGH);
+  if (!errorFlag_A2){
+    if(digitalRead(KONZ_A_2) == 0){
+      if(startA == 0){
+        startA = millis();
+      }
+      digitalWrite(FORTMOTOR_A, LOW);
+      if (millis() - startA > fortTimeout_A){ // если с момента включения мотора прошло больше чем 20с, то выключаем мотор включаем флаг ошибки
+        digitalWrite(FORTMOTOR_A, HIGH);
+        if(WiFi.status() == WL_CONNECTED){
+          Blynk.virtualWrite(V32, 255); //включаем виртуальный светодиод ошибки форточки
+        }
+        errorFlag_A2 = true;
+        startA = 0;
+      }
+    } else {
+      digitalWrite(FORTMOTOR_A, HIGH);
+      startA = 0;
+    }
   }
 }
 
 void closeFortB(){
-  if(digitalRead(KONZ_B_2) == 0){
-    digitalWrite(FORTMOTOR_B, LOW);
-  } else {
-    digitalWrite(FORTMOTOR_B, HIGH);
+  if (!errorFlag_B1){
+    if(digitalRead(KONZ_B_2) == 0){
+      if(startB == 0){
+        startB = millis();
+      }
+      digitalWrite(FORTMOTOR_B, LOW);
+      if (millis() - startB > fortTimeout_B){ // если с момента включения мотора прошло больше чем 20с, то выключаем мотор включаем флаг ошибки
+        digitalWrite(FORTMOTOR_B, HIGH);
+        if(WiFi.status() == WL_CONNECTED){
+          Blynk.virtualWrite(V42, 255); //включаем виртуальный светодиод ошибки форточки
+        }
+        errorFlag_B2 = true;
+        startB = 0;
+      }
+    } else {
+      digitalWrite(FORTMOTOR_B, HIGH);
+      startB = 0;
+    }
   }
 }
 
@@ -202,6 +258,4 @@ void checkBlynk() {
       }       
     }
   } 
-  //Serial.printf("\tChecking again in %is.\n", blynkInterval / 1000);
-  //Serial.println(); 
 }
